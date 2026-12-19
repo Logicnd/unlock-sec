@@ -8,10 +8,21 @@ Each tier builds on the last. You do the tasks on your own Windows PC, in PowerS
 
 ## How to use this repo
 
-1. Start at Tier 0. Do not skip ahead.
-2. Type every command yourself. Do not copy and paste until you understand what it does.
-3. If a word is new, it is explained the first time it appears. Re-read that explanation before moving on.
-4. Only run commands on computers you own or have clear permission to use.
+unlock-sec is gamified, but still simple. It is a static site: plain HTML, CSS, and JavaScript, no build step, no account, no tracking.
+
+1. Open `index.html`, or the GitHub Pages site when Pages is enabled for this repo.
+2. Read the three Tier 0 lessons and mark each one done. Lessons are 20% of Tier 0.
+3. Pass the three quizzes. Quizzes are 50% of Tier 0.
+4. Beat the three mini-games: Command Match, Shortcut Sprint, and Safe or Scam. Games are 30% of Tier 0.
+5. Score **100%** to progress. Not 90%. Every lesson done, and every quiz and game perfect. Retakes are free and only your best score counts, so a miss costs time, not progress.
+6. Type every command yourself. Do not copy and paste until you understand what it does.
+7. Only run commands on computers you own or have clear permission to use.
+
+Progress and XP are saved in your browser with localStorage (small storage inside your own browser). Nothing leaves your device. Clearing site data wipes your progress.
+
+## Hosting
+
+GitHub Pages ready: serve the repo root as a static site. Relative links only, plus `.nojekyll`, so it works under a project subpath such as `username.github.io/unlock-sec/`. No Vercel or build step needed.
 
 ## Roadmap
 
@@ -43,7 +54,7 @@ Each tier builds on the last. You do the tasks on your own Windows PC, in PowerS
 | Tier 23 | Expert | Planned |
 | Tier 24 | Master | Planned |
 
-Only Tier 0 has content right now. Tiers 1 to 24 are a roadmap only and will be built in order.
+Only Tier 0 has content right now. Tiers 1 to 24 are a roadmap only and will be built in order. Each tier unlocks only at 100% on the tier before it.
 
 ## Tier 0: Beginner
 

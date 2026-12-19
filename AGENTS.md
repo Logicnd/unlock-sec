@@ -36,6 +36,16 @@ Rules for anyone, human or AI, writing or reviewing content for unlock-sec.
 - Defensive and educational framing. Explain how to check and protect your own setup.
 - Never include real passwords, tokens, personal data, or private addresses in examples. Use clearly fake examples.
 
+## Gamified site
+
+- The site is static only: `index.html` plus `assets/style.css` and `assets/app.js`. No build step, no frameworks, no tracking, no accounts.
+- Progress lives in localStorage on the reader's device. Never send it anywhere.
+- Scoring: lessons 20%, quizzes 50%, mini-games 30%. The progress gate is **100%**, not 90%. Do not lower it.
+- Retakes are free and only the best score counts.
+- Keep links relative so GitHub Pages works under a project subpath. Keep `.nojekyll`.
+- No emojis in the site either. Use inline SVG icons. Flat colours, no gradients, no glass effects, no pill badges.
+- Quiz and game answers must match the Tier 0 guides. If a guide changes, update the questions in the same change.
+
 ## Review checklist
 
 Before merging a change, check:
@@ -45,3 +55,4 @@ Before merging a change, check:
 3. Is every new term, command, and flag explained on first use?
 4. Is the Markdown clean, with no emojis and no fluff?
 5. Do all relative links resolve to real files?
+6. If the site changed, is the gate still 100% and do quiz answers still match the guides?
