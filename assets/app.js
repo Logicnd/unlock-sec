@@ -101,71 +101,124 @@ const SCENARIOS = [
 
 const RANKS = ["Beginner","Amateur","Novice","Apprentice","Junior","Operator","Technician","Analyst","Specialist","Practitioner","Professional","Senior","Lead","Engineer","Architect","Consultant","Investigator","Hunter","Defender","Adversary","Strategist","Principal","Distinguished","Expert","Master"];
 
-let state = load();
-function load() {
-  try {
-    const raw = JSON.parse(localStorage.getItem(KEY));
-    if (!raw || typeof raw !== "object") return { lessons: {}, best: {} };
-    const lessons = {}, best = {};
-    for (const l of LESSONS) if (raw.lessons && raw.lessons[l.id]) lessons[l.id] = true;
-    for (const it of [...QUIZZES, ...GAMES]) {
-      const v = raw.best && Number(raw.best[it.id]);
-      if (Number.isFinite(v) && v > 0) best[it.id] = Math.min(1, v);
-    }
-    return { lessons, best };
-  } catch { return { lessons: {}, best: {} }; }
+/* core:start */
+/* Exact progression: integer units out of 3600, never rounded percentages.
+   Lessons 720 units (20%), quizzes 1800 (50%), games 1080 (30%). */
+const TOTAL_UNITS = 3600;
+function catalogTotals() {
+  const t = {};
+  for (const q of QUIZZES) t[q.id] = q.questions.length;
+  for (const g of GAMES) t[g.id] = 8;
+  return t;
 }
-function save() { try { localStorage.setItem(KEY, JSON.stringify(state)); } catch { /* private mode: progress just will not persist */ } }
-const scrollOpts = block => ({ behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth", block });
-function best(id) { return state.best[id] || 0; } // 0..1
-function record(id, frac) { if (frac > best(id)) { state.best[id] = frac; save(); } }
-
-function completion() {
-  const lessonFrac = LESSONS.filter(l => state.lessons[l.id]).length / LESSONS.length;
-  const quizFrac = QUIZZES.reduce((s, q) => s + best(q.id), 0) / QUIZZES.length;
-  const gameFrac = GAMES.reduce((s, g) => s + best(g.id), 0) / GAMES.length;
-  return Math.round((lessonFrac * 20 + quizFrac * 50 + gameFrac * 30) * 10) / 10;
+function sanitizeState(raw) {
+  const out = { lessons: {}, best: {} };
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) return out;
+  for (const l of LESSONS) if (raw.lessons && raw.lessons[l.id] === true) out.lessons[l.id] = true;
+  const totals = catalogTotals();
+  for (const id of Object.keys(totals)) {
+    const total = totals[id], v = raw.best && raw.best[id];
+    let score = null;
+    if (v && typeof v === "object" && Number.isInteger(v.score)) score = v.score;
+    else if (typeof v === "number" && Number.isFinite(v)) score = Math.round(Math.min(1, Math.max(0, v)) * total); // migrate old fraction
+    if (score !== null && score > 0) out.best[id] = { score: Math.min(total, score), total };
+  }
+  return out;
 }
-function parts() {
+function bestEntry(st, id) { return st.best[id] || { score: 0, total: catalogTotals()[id] || 1 }; }
+function isPerfect(st, id) { const b = bestEntry(st, id); return b.total > 0 && b.score >= b.total; }
+function recordBest(st, id, score, total) {
+  const cur = bestEntry(st, id);
+  if (score * cur.total > cur.score * total) { st.best[id] = { score, total }; return true; }
+  return false;
+}
+function progressUnits(st) {
+  let units = LESSONS.filter(l => st.lessons[l.id]).length * 240;
+  for (const q of QUIZZES) units += bestEntry(st, q.id).score * 50;   // 600 per quiz / 12
+  for (const g of GAMES) units += bestEntry(st, g.id).score * 45;     // 360 per game / 8
+  return units;
+}
+function isUnlocked(st) {
+  return LESSONS.every(l => st.lessons[l.id] === true)
+    && QUIZZES.every(q => isPerfect(st, q.id))
+    && GAMES.every(g => isPerfect(st, g.id));
+}
+function sectionFractions(st) {
+  const frac = items => items.reduce((sum, it) => { const b = bestEntry(st, it.id); return sum + b.score / b.total; }, 0) / items.length;
   return {
-    lessons: LESSONS.filter(l => state.lessons[l.id]).length / LESSONS.length,
-    quizzes: QUIZZES.reduce((s, q) => s + best(q.id), 0) / QUIZZES.length,
-    games: GAMES.reduce((s, g) => s + best(g.id), 0) / GAMES.length,
+    lessons: LESSONS.filter(l => st.lessons[l.id]).length / LESSONS.length,
+    quizzes: frac(QUIZZES), games: frac(GAMES),
   };
 }
+/* core:end */
+
+let storageError = "";
+let state = load();
+function load() {
+  let rawText;
+  try { rawText = localStorage.getItem(KEY); }
+  catch { storageError = "Progress cannot be read in this browser session, so it may not be saved. Check private browsing or site-data settings."; return { lessons: {}, best: {} }; }
+  if (!rawText) return { lessons: {}, best: {} };
+  try { return sanitizeState(JSON.parse(rawText)); }
+  catch {
+    storageError = "Saved progress was damaged and could not be read. Starting fresh here; the damaged copy was kept aside where possible.";
+    try { localStorage.setItem(KEY + "-damaged-backup", rawText); } catch { /* nothing else recoverable */ }
+    return { lessons: {}, best: {} };
+  }
+}
+function save() {
+  try { localStorage.setItem(KEY, JSON.stringify(state)); if (storageError.startsWith("Progress could not be saved")) storageError = ""; return true; }
+  catch {
+    storageError = "Progress could not be saved in this browser. It will work until you close the tab, but may be lost after that. Check private browsing or site-data settings.";
+    showStorageError();
+    return false;
+  }
+}
+function showStorageError() {
+  const el = document.getElementById("storageMsg");
+  if (!el) return;
+  el.hidden = !storageError;
+  el.textContent = storageError;
+}
+const scrollOpts = block => ({ behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth", block });
+function best(id) { const b = bestEntry(state, id); return b.score / b.total; }
+function record(id, score, total) { if (recordBest(state, id, score, total)) save(); }
+function completion() { return progressUnits(state) / 36; } // display only; gate uses isUnlocked()
+function parts() { return sectionFractions(state); }
 function xp() {
   let total = LESSONS.filter(l => state.lessons[l.id]).reduce((s, l) => s + l.xp, 0);
-  total += QUIZZES.reduce((s, q) => s + Math.round(best(q.id) * q.xp), 0);
-  total += GAMES.reduce((s, g) => s + Math.round(best(g.id) * g.xp), 0);
-  return total;
+  for (const it of [...QUIZZES, ...GAMES]) { const b = bestEntry(state, it.id); total += Math.round(b.score * it.xp / b.total); }
+  return Math.min(600, total);
 }
 const $ = id => document.getElementById(id);
 const esc = s => s.replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
 
 function render() {
   const pct = completion();
+  const unlocked = isUnlocked(state);
+  showStorageError();
   const part = parts();
-  const pctText = (Number.isInteger(pct) ? pct : pct.toFixed(1)) + "%";
+  const pctText = (unlocked ? "100" : Math.min(99.9, Math.round(pct * 10) / 10).toFixed(1).replace(/\.0$/, "")) + "%";
   $("pct").textContent = pctText;
   $("headerPct").textContent = pctText;
   $("sidePct").textContent = pctText;
   $("barFill").style.width = pct + "%";
   $("barWrap").setAttribute("aria-valuenow", String(Math.round(pct)));
   $("barWrap").setAttribute("aria-valuetext", pctText + " of Tier 0 done");
-  $("bdLessons").textContent = LESSONS.filter(l => state.lessons[l.id]).length + " of " + LESSONS.length + " read";
+  $("bdLessons").textContent = LESSONS.filter(l => state.lessons[l.id]).length + " of " + LESSONS.length + " completed";
   $("bdQuizzes").textContent = Math.round(part.quizzes * 100) + "%";
   $("bdGames").textContent = Math.round(part.games * 100) + "%";
   $("xp").textContent = xp() + " / 600";
-  $("rank").textContent = pct >= GATE ? "Amateur (unlocked)" : "Beginner";
-  $("unlockMsg").hidden = pct < GATE;
-  $("gateNote").textContent = pct >= GATE
+    $("rank").textContent = unlocked ? "Amateur (unlocked)" : "Beginner";
+  $("unlockMsg").hidden = !unlocked;
+  $("gateNote").textContent = unlocked
     ? "100% reached. Tier 1 is unlocked."
     : "The unlock gate is 100%. Nothing less opens Tier 1.";
 
   const firstLesson = LESSONS.findIndex(l => !state.lessons[l.id]);
-  const firstQuiz = QUIZZES.findIndex(q => best(q.id) < 1);
-  const firstGame = GAMES.findIndex(g => best(g.id) < 1);
-  $("nextLine").innerHTML = pct >= GATE
+  const firstQuiz = QUIZZES.findIndex(q => !isPerfect(state, q.id));
+  const firstGame = GAMES.findIndex(g => !isPerfect(state, g.id));
+  $("nextLine").innerHTML = unlocked
     ? "Tier 1 is unlocked. Its content is still being built."
     : firstLesson >= 0 ? `Next step: <a href="#lessons">lesson ${firstLesson + 1}, ${esc(LESSONS[firstLesson].title)}</a>.`
     : firstQuiz >= 0 ? `Lessons done. Next step: <a href="#quizzes">${esc(QUIZZES[firstQuiz].title.toLowerCase())}</a>.`
@@ -177,11 +230,11 @@ function render() {
     `<li><a href="#lessons" data-nav-read="${l.id}"><span>${esc(l.title)}</span>${navState(!!state.lessons[l.id], "")}</a></li>`).join("");
   $("navQuizzes").innerHTML = QUIZZES.map(q => {
     const b = best(q.id);
-    return `<li><a href="#quizzes" data-nav-quiz="${q.id}"><span>${esc(q.title.replace(/^Quiz: /, ""))}</span>${navState(b >= 1, b ? Math.round(b * 100) + "%" : "")}</a></li>`;
+    return `<li><a href="#quizzes" data-nav-quiz="${q.id}"><span>${esc(q.title.replace(/^Quiz: /, ""))}</span>${navState(isPerfect(state, q.id), b ? Math.round(b * 100) + "%" : "")}</a></li>`;
   }).join("");
   $("navGames").innerHTML = GAMES.map(g => {
     const b = best(g.id);
-    return `<li><a href="#games" data-nav-game="${g.id}"><span>${esc(g.title.replace(/^Game: /, ""))}</span>${navState(b >= 1, b ? Math.round(b * 100) + "%" : "")}</a></li>`;
+    return `<li><a href="#games" data-nav-game="${g.id}"><span>${esc(g.title.replace(/^Game: /, ""))}</span>${navState(isPerfect(state, g.id), b ? Math.round(b * 100) + "%" : "")}</a></li>`;
   }).join("");
   document.querySelectorAll("[data-nav-read]").forEach(a => a.onclick = () => {
     closeNav(); openLesson(LESSONS.find(l => l.id === a.dataset.navRead));
@@ -198,22 +251,17 @@ function render() {
     return `<div class="item">
       <h3>${i + 1}. ${esc(l.title)}</h3>
       <p>${esc(l.blurb)}</p>
-      <p class="status">${done ? '<span class="done">Read</span>' : '<span class="todo">Not read yet</span>'} · ${l.xp} XP</p>
+      <p class="status">${done ? '<span class="done">Completed</span>' : '<span class="todo">Not completed yet</span>'} · ${l.xp} XP</p>
       <div class="item-actions">
-        <button class="btn${done ? "" : " primary"}" type="button" data-read="${l.id}">Read guide</button>
-        <button class="btn" type="button" data-lesson="${l.id}" aria-pressed="${done}">${done ? "Mark not read" : "Mark read"}</button>
+        <button class="btn${done ? "" : " primary"}" type="button" data-read="${l.id}">${done ? "Read again" : "Read guide"}</button>
       </div>
     </div>`;
   }).join("");
-  document.querySelectorAll("[data-lesson]").forEach(b => b.onclick = () => {
-    const id = b.dataset.lesson;
-    state.lessons[id] = !state.lessons[id]; save(); render();
-  });
   document.querySelectorAll("[data-read]").forEach(b => b.onclick = () =>
     openLesson(LESSONS.find(l => l.id === b.dataset.read)));
 
   const item = (it, i, label, action, blurb) => {
-    const b = best(it.id), perfect = b >= 1;
+    const b = best(it.id), perfect = isPerfect(state, it.id);
     return `<div class="item">
       <h3>${i + 1}. ${esc(it.title.replace(/^(Quiz|Game): /, ""))}</h3>
       <p>${esc(blurb)}</p>
@@ -230,8 +278,8 @@ function render() {
   document.querySelectorAll("[data-game]").forEach(b => b.onclick = () => runGame(GAMES.find(g => g.id === b.dataset.game)));
 
   $("tierList").innerHTML = RANKS.map((r, i) => {
-    const open = i === 0 || (i === 1 && pct >= GATE);
-    const label = i === 0 ? "Playable now" : i === 1 ? (pct >= GATE ? "Unlocked, being built" : "Locked, needs 100%") : "Planned";
+    const open = i === 0 || (i === 1 && unlocked);
+    const label = i === 0 ? "Playable now" : i === 1 ? (unlocked ? "Unlocked, being built" : "Locked, needs 100%") : "Planned";
     return `<tr class="${open ? "" : "locked"}"><td>Tier ${i}</td><td>${r}</td><td>${label}</td></tr>`;
   }).join("");
 }
@@ -309,7 +357,7 @@ async function openLesson(lesson) {
   reader.hidden = false;
   reader.innerHTML = `<div class="reader-bar"><strong>${esc(lesson.title)}</strong>
     <span class="actions"><button class="btn small" type="button" id="readerClose">Close</button></span></div>
-    <p class="reader-loading">Loading guide…</p>`;
+    <p class="reader-loading" role="status">Loading guide…</p>`;
   $("readerClose").onclick = () => { reader.hidden = true; };
   reader.scrollIntoView(scrollOpts("start"));
   try {
@@ -319,20 +367,29 @@ async function openLesson(lesson) {
     const done = !!state.lessons[lesson.id];
     reader.innerHTML = `<div class="reader-bar"><strong>${esc(lesson.title)}</strong>
       <span class="actions">
-        <button class="btn small${done ? "" : " primary"}" type="button" id="readerDone">${done ? "Mark not read" : "I read it — mark read"}</button>
+        <button class="btn small${done ? "" : " primary"}" type="button" id="readerDone" ${done ? "disabled" : ""}>${done ? "Lesson complete" : "Complete lesson"}</button>
         <button class="btn small" type="button" id="readerClose">Close</button>
       </span></div>
+      <p class="small" id="readerMsg" role="status">${done ? "This lesson is complete. You do not need to reread it. Resetting progress is the only way to clear it." : "When you have finished reading, use Complete lesson. Completion cannot be undone except by resetting all progress."}</p>
       <div class="reader-body">${renderMd(md, lesson)}</div>`;
     $("readerClose").onclick = () => { reader.hidden = true; };
     reader.querySelectorAll("[data-open-lesson]").forEach(a => a.onclick = () =>
       openLesson(LESSONS.find(l => l.id === a.dataset.openLesson)));
     $("readerDone").onclick = () => {
-      state.lessons[lesson.id] = !state.lessons[lesson.id]; save(); render(); openLesson(lesson);
+      if (state.lessons[lesson.id]) return;
+      state.lessons[lesson.id] = true;
+      const saved = save(); render();
+      const btn = $("readerDone");
+      if (btn) { btn.disabled = true; btn.textContent = "Lesson complete"; btn.classList.remove("primary"); }
+      const msg = $("readerMsg");
+      if (msg) msg.textContent = saved
+        ? "Lesson complete and saved on this device."
+        : "Lesson complete for this session, but progress could not be saved in this browser.";
     };
   } catch {
     reader.innerHTML = `<div class="reader-bar"><strong>${esc(lesson.title)}</strong>
       <span class="actions"><button class="btn small" type="button" id="readerClose">Close</button></span></div>
-      <p class="reader-loading">The guide could not load here. <a href="https://github.com/Logicnd/unlock-sec/blob/main/${lesson.href}">Read it on GitHub instead</a>.</p>`;
+      <p class="reader-loading" role="alert">The guide could not load here, so this lesson cannot be completed yet. <a href="https://github.com/Logicnd/unlock-sec/blob/main/${lesson.href}">Read it on GitHub instead</a>.</p>`;
     $("readerClose").onclick = () => { reader.hidden = true; };
   }
 }
@@ -346,8 +403,8 @@ function runRounds(panel, title, id, rounds) {
   const show = () => {
     if (i >= rounds.length) {
       const frac = score / rounds.length;
-      record(id, frac); render();
-      const perfect = frac >= 1;
+      record(id, score, rounds.length); render();
+      const perfect = score === rounds.length;
       panel.innerHTML = `<div role="status"><p class="result-score">${esc(title)}</p>
         <h3 tabindex="-1" id="resultTitle">${score} of ${rounds.length} — ${Math.round(frac * 100)}%</h3>
         <p class="result-note">${perfect ? "Perfect. That counts toward the 100% gate." : "Not perfect yet. The gate needs 100%, so retake when ready — your best score is kept."}</p>
@@ -376,10 +433,10 @@ function runRounds(panel, title, id, rounds) {
       if (right) score++;
       panel.querySelectorAll(".option").forEach((b, m) => {
         b.disabled = true;
-        if (m === r.answer) b.classList.add("correct");
-        else if (m === n) b.classList.add("wrong");
+        if (m === r.answer) { b.classList.add("correct"); b.insertAdjacentHTML("beforeend", ' <span class="answer-tag">Correct answer</span>'); }
+        else if (m === n) { b.classList.add("wrong"); b.insertAdjacentHTML("beforeend", ' <span class="answer-tag">Your answer</span>'); }
       });
-      $("fb").innerHTML = `<div class="feedback${right ? "" : " bad"}"><strong>${right ? "Correct." : "Not quite."}</strong> ${esc(r.why || "")}</div>
+      $("fb").innerHTML = `<div class="feedback${right ? "" : " bad"}" role="status"><strong>${right ? "Correct." : "Not quite."}</strong> ${esc(r.why || "")}</div>
         <div class="panel-actions"><button class="btn primary" type="button" id="nextBtn">${i + 1 === rounds.length ? "See result" : "Next question"}</button></div>`;
       $("nextBtn").onclick = () => { i++; show(); };
       $("nextBtn").focus();
@@ -425,9 +482,16 @@ $("resetBtn").onclick = () => {
 /* Mobile drawer: sidebar slides over the page. Esc or the dimmed area
    closes it, focus returns to the Contents button. */
 const menuBtn = $("menuBtn"), scrim = $("scrim");
+function setBackgroundInert(on) {
+  for (const el of [document.querySelector(".topbar"), $("main")]) {
+    if (!el) continue;
+    if (on) el.setAttribute("inert", ""); else el.removeAttribute("inert");
+  }
+}
 function openNav() {
   document.body.classList.add("nav-open");
   scrim.hidden = false;
+  setBackgroundInert(true);
   menuBtn.setAttribute("aria-expanded", "true");
   menuBtn.setAttribute("aria-label", "Close navigation");
   $("closeBtn").focus();
@@ -436,6 +500,7 @@ function closeNav() {
   if (!document.body.classList.contains("nav-open")) return;
   document.body.classList.remove("nav-open");
   scrim.hidden = true;
+  setBackgroundInert(false);
   menuBtn.setAttribute("aria-expanded", "false");
   menuBtn.setAttribute("aria-label", "Open navigation");
 }
@@ -468,3 +533,5 @@ const spy = new IntersectionObserver(entries => {
 ["overview", "progress", "lessons", "quizzes", "games", "roadmap", "about"].forEach(id => { const el = $(id); if (el) spy.observe(el); });
 
 render();
+
+matchMedia("(min-width: 861px)").addEventListener("change", e => { if (e.matches) closeNav(); });
