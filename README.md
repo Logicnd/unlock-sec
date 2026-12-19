@@ -11,7 +11,7 @@ Each tier builds on the last. You do the tasks on your own Windows PC, in PowerS
 unlock-sec is gamified, but still simple. It is a static site: plain HTML, CSS, and JavaScript, no build step, no account, no tracking.
 
 1. Open `index.html`, or the GitHub Pages site when Pages is enabled for this repo.
-2. Read the three Tier 0 lessons and mark each one done. Lessons are 20% of Tier 0.
+2. Read the three Tier 0 lessons and complete each one in the lesson reader. Completion cannot be undone except by resetting all progress. Lessons are 20% of Tier 0.
 3. Pass the three quizzes. Quizzes are 50% of Tier 0.
 4. Beat the three mini-games: Command Match, Shortcut Sprint, and Safe or Scam. Games are 30% of Tier 0.
 5. Score **100%** to progress. Not 90%. Every lesson done, and every quiz and game perfect. Retakes are free and only your best score counts, so a miss costs time, not progress.

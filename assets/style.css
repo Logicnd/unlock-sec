@@ -272,3 +272,20 @@ code{
 .reader-body li.task{list-style:none;margin-left:-22px}
 .reader-body li.task input{margin-right:8px;width:16px;height:16px;vertical-align:-2px}
 .panel h3:focus,.reader:focus{outline:none}
+
+/* P0 hardening */
+.storage-msg{border-left:4px solid var(--red);background:var(--red-bg);padding:10px 14px;max-width:var(--measure)}
+.answer-tag{font-weight:700;font-size:13px;white-space:nowrap}
+.option.correct .answer-tag{color:var(--accent)}
+.option.wrong .answer-tag{color:var(--red)}
+.btn:disabled{opacity:.65}
+section,.reader,.panel{scroll-margin-top:76px}
+@media (min-width:861px){section,.reader,.panel{scroll-margin-top:24px}}
+@media (max-width:380px){
+  .topbar-brand{display:none}
+  .topbar{padding-left:max(10px,env(safe-area-inset-left));padding-right:max(10px,env(safe-area-inset-right))}
+  main{padding-left:14px;padding-right:14px}
+  .sidebar{width:min(300px,92vw);padding-left:max(18px,env(safe-area-inset-left))}
+  .item-actions .btn{flex:1 1 100%}
+  .reader-bar .actions,.reader-bar .btn{width:100%}
+}
