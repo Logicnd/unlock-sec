@@ -2,6 +2,7 @@
    beyond rules and spacing. System fonts, flat colours, works without JS
    for reading the page structure. */
 :root{
+  color-scheme:light only;
   --bg:#ffffff;
   --sidebar-bg:#f4f4f2;
   --text:#1c1c1a;
@@ -19,9 +20,9 @@
   --measure:720px;
 }
 *{box-sizing:border-box}
-html{scroll-behavior:smooth}
+html{scroll-behavior:smooth;background:var(--bg);-webkit-text-size-adjust:100%}
 body{
-  margin:0;background:var(--bg);color:var(--text);
+  margin:0;background:var(--bg);color:var(--text);overflow-x:hidden;
   font:16px/1.65 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;
 }
 a{color:var(--link);text-underline-offset:2px}
@@ -181,7 +182,7 @@ code{
     display:flex;align-items:center;gap:14px;
     position:sticky;top:0;z-index:30;
     background:#fff;border-bottom:1px solid var(--line);
-    padding:8px 14px;min-height:52px;
+    padding:8px max(14px,env(safe-area-inset-right)) 8px max(14px,env(safe-area-inset-left));min-height:52px;
   }
   .menu-btn{
     display:inline-flex;align-items:center;gap:8px;min-height:44px;
@@ -192,7 +193,7 @@ code{
   .topbar-brand{color:var(--text);text-decoration:none;font-weight:700}
   .topbar-pct{margin-left:auto;font-size:14px;white-space:nowrap}
   .layout{display:block;min-height:0}
-  main{padding:28px 20px 64px;max-width:none}
+  main{padding:28px 20px calc(64px + env(safe-area-inset-bottom));max-width:none}
   section{scroll-margin-top:68px}
   h1{font-size:27px}
   .sidebar{
@@ -225,4 +226,13 @@ code{
 @media (prefers-reduced-motion:reduce){
   html{scroll-behavior:auto}
   .bar-fill,.qbar-fill,.sidebar{transition:none}
+}
+
+@media (max-width:420px){
+  main{padding-left:16px;padding-right:16px}
+  h1{font-size:25px}
+  h2{font-size:20px}
+  .topbar{gap:10px}
+  .menu-btn{padding:8px 10px}
+  .reader,.panel{padding-left:14px;padding-right:14px}
 }
