@@ -2,118 +2,149 @@
 <html lang="en-GB">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="viewport" content="width=device-width, initial-scale=1">
 <title>unlock-sec — Tier 0: Beginner</title>
 <meta name="description" content="Tier 0 of unlock-sec: Windows PowerShell and browser basics. Read the guides, pass the quizzes, beat the mini-games, score 100% to unlock Tier 1.">
-<meta name="theme-color" content="#101112">
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%2335a873' stroke-width='2'%3E%3Crect x='5' y='10' width='14' height='10' rx='2'/%3E%3Cpath d='M8 10V7a4 4 0 0 1 8 0v3'/%3E%3Ccircle cx='12' cy='15' r='1.6' fill='%2335a873'/%3E%3C/svg%3E">
+<meta name="theme-color" content="#f4f4f2">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%231a6b45' stroke-width='2'%3E%3Crect x='5' y='10' width='14' height='10' rx='2'/%3E%3Cpath d='M8 10V7a4 4 0 0 1 8 0v3'/%3E%3Ccircle cx='12' cy='15' r='1.6' fill='%231a6b45'/%3E%3C/svg%3E">
 <link rel="stylesheet" href="assets/style.css">
 </head>
 <body>
 <a class="skip" href="#main">Skip to content</a>
 
-<header class="top">
-  <div class="top-inner">
-    <a class="brand" href="./" aria-label="unlock-sec home">
-      <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="10" width="14" height="10" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/><circle cx="12" cy="15" r="1.6" class="dot"/></svg>
-      <span>unlock-sec</span>
-    </a>
-    <nav aria-label="Sections">
-      <a href="#lessons">Lessons</a>
-      <a href="#quizzes">Quizzes</a>
-      <a href="#games">Games</a>
-      <a href="#roadmap">Roadmap</a>
-    </nav>
-    <a class="top-pct" href="#progress" aria-label="Your Tier 0 progress"><span id="headerPct">0%</span></a>
-  </div>
+<header class="topbar">
+  <button class="menu-btn" id="menuBtn" type="button" aria-expanded="false" aria-controls="sidebar" aria-label="Open navigation">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg>
+    <span>Contents</span>
+  </button>
+  <a class="topbar-brand" href="./">unlock-sec</a>
+  <a class="topbar-pct" href="#progress"><span id="headerPct">0%</span> done</a>
 </header>
 
-<main id="main">
-  <section class="hero">
-    <div class="hero-copy">
-      <p class="crumb">Tier 0 · Beginner · Windows-first</p>
-      <h1>PowerShell and browser basics, from zero.</h1>
-      <p class="lede">Three short guides, three quizzes, three mini-games. You need <strong>100%</strong> — every lesson read, every quiz and game perfect — to unlock Tier 1. Retakes are free and only your best score counts.</p>
-      <p class="hero-meta">3 lessons · 3 quizzes · 3 games · 600 XP · No account, progress stays on this device</p>
-      <div class="hero-actions">
-        <a class="btn primary" id="nextBtn" href="#lessons">Start lesson 1</a>
-        <a class="btn" href="#roadmap">See the roadmap</a>
-      </div>
-    </div>
+<div class="layout">
+  <div class="scrim" id="scrim" hidden></div>
 
-    <div class="progress-card" id="progress" role="region" aria-label="Your progress">
-      <div class="progress-head">
-        <span>Tier 0 completion</span>
-        <strong id="pct">0%</strong>
-      </div>
+  <aside class="sidebar" id="sidebar" aria-label="Site navigation">
+    <div class="sidebar-head">
+      <a class="brand" href="./">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="10" width="14" height="10" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/><circle cx="12" cy="15" r="1.6" class="dot"/></svg>
+        <span>unlock-sec</span>
+      </a>
+      <button class="close-btn" id="closeBtn" type="button" aria-label="Close navigation">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>
+      </button>
+    </div>
+    <p class="sidebar-sub">IT, security, OpSec and OSINT from zero. Windows first.</p>
+
+    <nav aria-label="Contents">
+      <h2 class="nav-heading">Tier 0: Beginner</h2>
+      <ul class="nav-list">
+        <li><a href="#overview" data-nav>Overview</a></li>
+        <li><a href="#progress" data-nav>Your progress</a></li>
+      </ul>
+
+      <h2 class="nav-heading">Lessons</h2>
+      <ul class="nav-list" id="navLessons"></ul>
+
+      <h2 class="nav-heading">Quizzes</h2>
+      <ul class="nav-list" id="navQuizzes"></ul>
+
+      <h2 class="nav-heading">Mini-games</h2>
+      <ul class="nav-list" id="navGames"></ul>
+
+      <h2 class="nav-heading">More</h2>
+      <ul class="nav-list">
+        <li><a href="#roadmap" data-nav>Roadmap: Tiers 0–24</a></li>
+        <li><a href="#about" data-nav>About and resetting</a></li>
+        <li><a href="https://github.com/Logicnd/unlock-sec">Source on GitHub</a></li>
+      </ul>
+    </nav>
+
+    <div class="sidebar-progress">
+      <p><strong id="sidePct">0%</strong> of Tier 0 done</p>
       <div class="bar" role="progressbar" aria-label="Tier 0 completion" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" id="barWrap">
         <div class="bar-fill" id="barFill"></div>
       </div>
-      <dl class="breakdown">
-        <div><dt>Lessons <span>20%</span></dt><dd id="bdLessons">0 of 3</dd></div>
-        <div><dt>Quizzes <span>50%</span></dt><dd id="bdQuizzes">0%</dd></div>
-        <div><dt>Games <span>30%</span></dt><dd id="bdGames">0%</dd></div>
-        <div><dt>XP</dt><dd id="xp">0 / 600</dd></div>
-        <div><dt>Rank</dt><dd id="rank">Beginner</dd></div>
-      </dl>
-      <p class="gate-note" id="gateNote">The unlock gate is 100%. Nothing less opens Tier 1.</p>
+      <p class="small">Tier 1 unlocks at 100%. Nothing less.</p>
     </div>
-  </section>
+  </aside>
 
-  <p class="unlock" id="unlockMsg" hidden><strong>Tier 0 cleared.</strong> Tier 1: Amateur is unlocked for you. Its content is still being built, so it will appear here as soon as it ships.</p>
+  <main id="main" tabindex="-1">
+    <section id="overview" aria-labelledby="page-title">
+      <p class="crumb">Tier 0 · Beginner</p>
+      <h1 id="page-title">PowerShell and browser basics</h1>
+      <p>This is the start of unlock-sec. No assumed knowledge, and everything is written for Windows.</p>
+      <p>Work through it in order:</p>
+      <ol>
+        <li>Read the three short guides.</li>
+        <li>Pass the three quizzes.</li>
+        <li>Beat the three mini-games.</li>
+      </ol>
+      <p>You need <strong>100%</strong> to unlock Tier 1 — every lesson read, and a perfect best score on every quiz and game. Retakes are free, and only your best score counts, so a bad first go costs you nothing.</p>
+      <p id="nextLine">Start with <a href="#lessons">lesson 1</a>.</p>
+      <p class="small">No account. Your progress is saved in this browser only and never sent anywhere.</p>
+    </section>
 
-  <section class="block" id="lessons">
-    <div class="block-head">
-      <h2>Lessons</h2>
-      <span class="weight">20% of Tier 0</span>
-    </div>
-    <p class="block-sub">Read each guide here, then mark it done.</p>
-    <div class="rows" id="lessonGrid"></div>
-    <article class="reader" id="reader" hidden aria-label="Lesson reader"></article>
-  </section>
+    <p class="unlock" id="unlockMsg" hidden role="status"><strong>Tier 0 cleared.</strong> Tier 1: Amateur is unlocked for you. Its content is still being built, so it will appear here as soon as it ships.</p>
 
-  <section class="block" id="quizzes">
-    <div class="block-head">
-      <h2>Quizzes</h2>
-      <span class="weight">50% of Tier 0</span>
-    </div>
-    <p class="block-sub">Ten questions each, one at a time, with an explanation after every answer.</p>
-    <div class="rows" id="quizGrid"></div>
-    <div class="panel" id="quizPanel" hidden></div>
-  </section>
+    <section id="progress" aria-labelledby="progress-title">
+      <h2 id="progress-title">Your progress</h2>
+      <table class="plain-table">
+        <caption class="visually-hidden">Tier 0 completion breakdown</caption>
+        <tbody>
+          <tr><th scope="row">Overall</th><td id="pct">0%</td></tr>
+          <tr><th scope="row">Lessons (20%)</th><td id="bdLessons">0 of 3 read</td></tr>
+          <tr><th scope="row">Quizzes (50%)</th><td id="bdQuizzes">0%</td></tr>
+          <tr><th scope="row">Mini-games (30%)</th><td id="bdGames">0%</td></tr>
+          <tr><th scope="row">XP</th><td id="xp">0 / 600</td></tr>
+          <tr><th scope="row">Rank</th><td id="rank">Beginner</td></tr>
+        </tbody>
+      </table>
+      <p class="small" id="gateNote">The unlock gate is 100%. Nothing less opens Tier 1.</p>
+    </section>
 
-  <section class="block" id="games">
-    <div class="block-head">
-      <h2>Mini-games</h2>
-      <span class="weight">30% of Tier 0</span>
-    </div>
-    <p class="block-sub">Eight rounds each. Same rule: best score counts, retakes are free.</p>
-    <div class="rows" id="gameGrid"></div>
-    <div class="panel" id="gamePanel" hidden></div>
-  </section>
+    <section id="lessons" aria-labelledby="lessons-title">
+      <h2 id="lessons-title">Lessons</h2>
+      <p>Read each guide on this page, then mark it read. Each one is worth 40 XP.</p>
+      <div id="lessonGrid"></div>
+      <article class="reader" id="reader" hidden aria-label="Lesson reader"></article>
+    </section>
 
-  <section class="block" id="roadmap">
-    <div class="block-head">
-      <h2>Roadmap</h2>
-      <span class="weight">25 tiers</span>
-    </div>
-    <p class="block-sub">Tier 0 is playable now. Each tier unlocks the next at 100%, and tiers are built one at a time.</p>
-    <div class="tiers" id="tierList"></div>
-  </section>
+    <section id="quizzes" aria-labelledby="quizzes-title">
+      <h2 id="quizzes-title">Quizzes</h2>
+      <p>Ten questions each, one at a time, with an explanation after every answer. Each quiz is worth 100 XP, and the gate needs a perfect score.</p>
+      <div id="quizGrid"></div>
+      <div class="panel" id="quizPanel" hidden></div>
+    </section>
 
-  <section class="block reset-block">
-    <div class="block-head"><h2>Your progress</h2></div>
-    <p class="block-sub">Stored in this browser only, with localStorage. No account, no tracking, nothing leaves this device. Clearing site data wipes it.</p>
-    <button class="btn danger-btn" id="resetBtn" type="button">Reset all progress</button>
-  </section>
-</main>
+    <section id="games" aria-labelledby="games-title">
+      <h2 id="games-title">Mini-games</h2>
+      <p>Eight rounds each, worth 60 XP each. Same rule as the quizzes: best score counts, retakes are free.</p>
+      <div id="gameGrid"></div>
+      <div class="panel" id="gamePanel" hidden></div>
+    </section>
 
-<footer>
-  <div class="footer-inner">
-    <p>unlock-sec · Tier 0 only for now. Only practise on computers you own or have permission to use.</p>
-    <p><a href="https://github.com/Logicnd/unlock-sec">Source on GitHub</a> · <a href="tiers/00-beginner/README.md">Tier 0 guides (Markdown)</a></p>
-  </div>
-</footer>
+    <section id="roadmap" aria-labelledby="roadmap-title">
+      <h2 id="roadmap-title">Roadmap</h2>
+      <p>There are 25 tiers, from Beginner to Master. Tier 0 is playable now. Each tier unlocks the next at 100%, and tiers are built one at a time.</p>
+      <div class="table-scroll" tabindex="0" role="region" aria-label="Tier roadmap table">
+        <table class="plain-table roadmap-table">
+          <thead><tr><th scope="col">Tier</th><th scope="col">Rank</th><th scope="col">Status</th></tr></thead>
+          <tbody id="tierList"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <section id="about" aria-labelledby="about-title">
+      <h2 id="about-title">About and resetting</h2>
+      <p>unlock-sec is a set of plain guides with quizzes and games bolted on, so you can prove to yourself that a tier is actually done before moving on.</p>
+      <p>Progress lives in this browser's local storage. Clearing site data wipes it. If you want a clean start:</p>
+      <p><button class="btn danger" id="resetBtn" type="button">Reset all progress</button></p>
+      <p class="small">Only practise on computers, accounts and networks you own or have clear permission to use.</p>
+      <p class="small"><a href="https://github.com/Logicnd/unlock-sec">Source on GitHub</a> · <a href="tiers/00-beginner/README.md">Tier 0 guides as Markdown</a></p>
+    </section>
+  </main>
+</div>
 
 <script src="assets/app.js"></script>
 </body>

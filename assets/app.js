@@ -132,9 +132,10 @@ function render() {
   const pctText = (Number.isInteger(pct) ? pct : pct.toFixed(1)) + "%";
   $("pct").textContent = pctText;
   $("headerPct").textContent = pctText;
+  $("sidePct").textContent = pctText;
   $("barFill").style.width = pct + "%";
   $("barWrap").setAttribute("aria-valuenow", String(Math.round(pct)));
-  $("bdLessons").textContent = LESSONS.filter(l => state.lessons[l.id]).length + " of " + LESSONS.length;
+  $("bdLessons").textContent = LESSONS.filter(l => state.lessons[l.id]).length + " of " + LESSONS.length + " read";
   $("bdQuizzes").textContent = Math.round(part.quizzes * 100) + "%";
   $("bdGames").textContent = Math.round(part.games * 100) + "%";
   $("xp").textContent = xp() + " / 600";
@@ -144,26 +145,46 @@ function render() {
     ? "100% reached. Tier 1 is unlocked."
     : "The unlock gate is 100%. Nothing less opens Tier 1.";
 
-  const next = $("nextBtn");
   const firstLesson = LESSONS.findIndex(l => !state.lessons[l.id]);
   const firstQuiz = QUIZZES.findIndex(q => best(q.id) < 1);
   const firstGame = GAMES.findIndex(g => best(g.id) < 1);
-  if (pct >= GATE) { next.textContent = "Tier 1 unlocked"; next.href = "#roadmap"; }
-  else if (firstLesson >= 0) { next.textContent = "Start lesson " + (firstLesson + 1); next.href = "#lessons"; }
-  else if (firstQuiz >= 0) { next.textContent = "Take quiz " + (firstQuiz + 1); next.href = "#quizzes"; }
-  else if (firstGame >= 0) { next.textContent = "Play game " + (firstGame + 1); next.href = "#games"; }
+  $("nextLine").innerHTML = pct >= GATE
+    ? "Tier 1 is unlocked. Its content is still being built."
+    : firstLesson >= 0 ? `Next step: <a href="#lessons">lesson ${firstLesson + 1}, ${esc(LESSONS[firstLesson].title)}</a>.`
+    : firstQuiz >= 0 ? `Lessons done. Next step: <a href="#quizzes">${esc(QUIZZES[firstQuiz].title.toLowerCase())}</a>.`
+    : `Nearly there. Next step: <a href="#games">${esc(GAMES[firstGame].title.toLowerCase())}</a>.`;
+
+  const navState = (done, text) =>
+    `<span class="nav-state${done ? " done" : ""}">${done ? "Done" : text}</span>`;
+  $("navLessons").innerHTML = LESSONS.map(l =>
+    `<li><a href="#lessons" data-nav-read="${l.id}"><span>${esc(l.title)}</span>${navState(!!state.lessons[l.id], "")}</a></li>`).join("");
+  $("navQuizzes").innerHTML = QUIZZES.map(q => {
+    const b = best(q.id);
+    return `<li><a href="#quizzes" data-nav-quiz="${q.id}"><span>${esc(q.title.replace(/^Quiz: /, ""))}</span>${navState(b >= 1, b ? Math.round(b * 100) + "%" : "")}</a></li>`;
+  }).join("");
+  $("navGames").innerHTML = GAMES.map(g => {
+    const b = best(g.id);
+    return `<li><a href="#games" data-nav-game="${g.id}"><span>${esc(g.title.replace(/^Game: /, ""))}</span>${navState(b >= 1, b ? Math.round(b * 100) + "%" : "")}</a></li>`;
+  }).join("");
+  document.querySelectorAll("[data-nav-read]").forEach(a => a.onclick = () => {
+    closeNav(); openLesson(LESSONS.find(l => l.id === a.dataset.navRead));
+  });
+  document.querySelectorAll("[data-nav-quiz]").forEach(a => a.onclick = () => {
+    closeNav(); runQuiz(QUIZZES.find(q => q.id === a.dataset.navQuiz));
+  });
+  document.querySelectorAll("[data-nav-game]").forEach(a => a.onclick = () => {
+    closeNav(); runGame(GAMES.find(g => g.id === a.dataset.navGame));
+  });
 
   $("lessonGrid").innerHTML = LESSONS.map((l, i) => {
     const done = !!state.lessons[l.id];
-    return `<div class="row${done ? " done" : ""}">
-      <span class="row-num" aria-hidden="true">${done ? "&#10003;" : i + 1}</span>
-      <div class="row-main">
-        <h3>${esc(l.title)}</h3><p>${esc(l.blurb)}</p>
-        <p class="row-status ${done ? "ok" : ""}">${done ? "Read" : "Not read yet"} <span class="xp">· ${l.xp} XP</span></p>
-      </div>
-      <div class="row-actions">
-        <button class="btn small" type="button" data-read="${l.id}">Read guide</button>
-        <button class="btn small${done ? "" : " primary"}" type="button" data-lesson="${l.id}">${done ? "Mark not read" : "Mark read"}</button>
+    return `<div class="item">
+      <h3>${i + 1}. ${esc(l.title)}</h3>
+      <p>${esc(l.blurb)}</p>
+      <p class="status">${done ? '<span class="done">Read</span>' : '<span class="todo">Not read yet</span>'} · ${l.xp} XP</p>
+      <div class="item-actions">
+        <button class="btn${done ? "" : " primary"}" type="button" data-read="${l.id}">Read guide</button>
+        <button class="btn" type="button" data-lesson="${l.id}" aria-pressed="${done}">${done ? "Mark not read" : "Mark read"}</button>
       </div>
     </div>`;
   }).join("");
@@ -174,29 +195,27 @@ function render() {
   document.querySelectorAll("[data-read]").forEach(b => b.onclick = () =>
     openLesson(LESSONS.find(l => l.id === b.dataset.read)));
 
-  const row = (item, i, label, action, blurb) => {
-    const b = best(item.id), perfect = b >= 1;
-    return `<div class="row${perfect ? " done" : ""}">
-      <span class="row-num" aria-hidden="true">${perfect ? "&#10003;" : i + 1}</span>
-      <div class="row-main">
-        <h3>${esc(item.title.replace(/^(Quiz|Game): /, ""))}</h3><p>${esc(blurb)}</p>
-        <p class="row-status ${perfect ? "ok" : ""}">${b ? "Best score " + Math.round(b * 100) + "%" : "Not played yet"} <span class="xp">· ${item.xp} XP</span></p>
-      </div>
-      <div class="row-actions">
-        <button class="btn small${perfect ? "" : " primary"}" type="button" data-${action}="${item.id}">${b ? "Retake" : label}</button>
+  const item = (it, i, label, action, blurb) => {
+    const b = best(it.id), perfect = b >= 1;
+    return `<div class="item">
+      <h3>${i + 1}. ${esc(it.title.replace(/^(Quiz|Game): /, ""))}</h3>
+      <p>${esc(blurb)}</p>
+      <p class="status">${perfect ? '<span class="done">Perfect score</span>' : b ? "Best score " + Math.round(b * 100) + "%" : '<span class="todo">Not played yet</span>'} · ${it.xp} XP</p>
+      <div class="item-actions">
+        <button class="btn${perfect ? "" : " primary"}" type="button" data-${action}="${it.id}">${b ? "Retake" : label}</button>
       </div>
     </div>`;
   };
   $("quizGrid").innerHTML = QUIZZES.map((q, i) =>
-    row(q, i, "Start quiz", "quiz", q.questions.length + " questions. You need 100% for the gate.")).join("");
-  $("gameGrid").innerHTML = GAMES.map((g, i) => row(g, i, "Play", "game", g.blurb)).join("");
+    item(q, i, "Start quiz", "quiz", q.questions.length + " questions. You need 100% for the gate.")).join("");
+  $("gameGrid").innerHTML = GAMES.map((g, i) => item(g, i, "Play", "game", g.blurb)).join("");
   document.querySelectorAll("[data-quiz]").forEach(b => b.onclick = () => runQuiz(QUIZZES.find(q => q.id === b.dataset.quiz)));
   document.querySelectorAll("[data-game]").forEach(b => b.onclick = () => runGame(GAMES.find(g => g.id === b.dataset.game)));
 
   $("tierList").innerHTML = RANKS.map((r, i) => {
     const open = i === 0 || (i === 1 && pct >= GATE);
-    const label = i === 0 ? "Playable now" : i === 1 ? (pct >= GATE ? "Unlocked — building" : "Locked · needs 100%") : "Planned";
-    return `<div class="tier ${open ? "open" : "locked"}"><strong>Tier ${i} · ${r}</strong><span class="tier-state">${label}</span></div>`;
+    const label = i === 0 ? "Playable now" : i === 1 ? (pct >= GATE ? "Unlocked, being built" : "Locked, needs 100%") : "Planned";
+    return `<tr class="${open ? "" : "locked"}"><td>Tier ${i}</td><td>${r}</td><td>${label}</td></tr>`;
   }).join("");
 }
 
@@ -297,13 +316,13 @@ function runRounds(panel, title, id, rounds) {
       const frac = score / rounds.length;
       record(id, frac); render();
       const perfect = frac >= 1;
-      panel.innerHTML = `<p class="result-score">${esc(title)}</p>
+      panel.innerHTML = `<div role="status"><p class="result-score">${esc(title)}</p>
         <h3>${score} of ${rounds.length} — ${Math.round(frac * 100)}%</h3>
         <p class="result-note">${perfect ? "Perfect. That counts toward the 100% gate." : "Not perfect yet. The gate needs 100%, so retake when ready — your best score is kept."}</p>
         <div class="panel-actions">
           <button class="btn primary" type="button" id="againBtn">Play again</button>
           <button class="btn" type="button" id="closeBtn">Close</button>
-        </div>`;
+        </div></div>`;
       $("againBtn").onclick = () => runRounds(panel, title, id, shuffle(rounds));
       $("closeBtn").onclick = () => { panel.hidden = true; };
       panel.scrollIntoView({ behavior: "smooth", block: "nearest" });
@@ -316,7 +335,7 @@ function runRounds(panel, title, id, rounds) {
       </div>
       <h3>${esc(r.prompt)}</h3>
       <div class="options">${r.options.map((o, n) => `<button class="option" type="button" data-n="${n}"><span class="letter" aria-hidden="true">${"ABCD"[n]}</span><span>${esc(o)}</span></button>`).join("")}</div>
-      <div id="fb"></div>`;
+      <div id="fb" aria-live="polite"></div>`;
     panel.querySelectorAll(".option").forEach(btn => btn.onclick = () => {
       const n = Number(btn.dataset.n), right = n === r.answer;
       if (right) score++;
@@ -367,4 +386,42 @@ $("resetBtn").onclick = () => {
     $("quizPanel").hidden = true; $("gamePanel").hidden = true; $("reader").hidden = true;
   }
 };
+
+/* Mobile drawer: sidebar slides over the page. Esc or the dimmed area
+   closes it, focus returns to the Contents button. */
+const menuBtn = $("menuBtn"), scrim = $("scrim");
+function openNav() {
+  document.body.classList.add("nav-open");
+  scrim.hidden = false;
+  menuBtn.setAttribute("aria-expanded", "true");
+  menuBtn.setAttribute("aria-label", "Close navigation");
+  $("closeBtn").focus();
+}
+function closeNav() {
+  if (!document.body.classList.contains("nav-open")) return;
+  document.body.classList.remove("nav-open");
+  scrim.hidden = true;
+  menuBtn.setAttribute("aria-expanded", "false");
+  menuBtn.setAttribute("aria-label", "Open navigation");
+}
+menuBtn.onclick = () => document.body.classList.contains("nav-open") ? (closeNav(), menuBtn.focus()) : openNav();
+$("closeBtn").onclick = () => { closeNav(); menuBtn.focus(); };
+scrim.onclick = () => { closeNav(); menuBtn.focus(); };
+document.addEventListener("keydown", e => {
+  if (e.key === "Escape" && document.body.classList.contains("nav-open")) { closeNav(); menuBtn.focus(); }
+});
+document.querySelectorAll("[data-nav]").forEach(a => a.addEventListener("click", closeNav));
+
+/* Mark the sidebar link for the section currently on screen. */
+const navLinks = [...document.querySelectorAll("[data-nav]")];
+const spy = new IntersectionObserver(entries => {
+  for (const e of entries) {
+    if (!e.isIntersecting) continue;
+    navLinks.forEach(a => a.removeAttribute("aria-current"));
+    const link = navLinks.find(a => a.getAttribute("href") === "#" + e.target.id);
+    if (link) link.setAttribute("aria-current", "true");
+  }
+}, { rootMargin: "-30% 0px -60% 0px" });
+["overview", "progress", "roadmap", "about"].forEach(id => { const el = $(id); if (el) spy.observe(el); });
+
 render();
