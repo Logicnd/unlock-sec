@@ -35,7 +35,7 @@ Then pick one browser, set it up using the features guide, and use it as your da
 
 Reading is 20% of Tier 0. The rest is proving it, on the gamified site in the repo root (`index.html`):
 
-- Quizzes, 50%: PowerShell (10 questions), Browser features (10), Pick a browser (10).
+- Quizzes, 50%: PowerShell (12 questions), Browser features (12), Pick a browser (12).
 - Mini-games, 30%: Command Match, Shortcut Sprint, and Safe or Scam (8 rounds each).
 - Progress gate: **100%** to unlock Tier 1. Every lesson done, every quiz and game perfect. Retakes are free, best score counts.
 

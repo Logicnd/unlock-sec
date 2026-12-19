@@ -30,6 +30,8 @@ const QUIZZES = [
     ["Which shows your IPv4 address, gateway and DNS servers?", ["Get-ComputerInfo", "Get-Location", "ipconfig /all", "Get-Help ipconfig"], 2, "ipconfig /all shows network adapter details. Do not post it all publicly."],
     ["Default Gateway is usually:", ["Your browser", "Your router, the door to the internet", "Your password", "A DNS name"], 1, "Traffic leaves your PC through the gateway, usually the router."],
     ["Do Tier 0 commands need administrator rights?", ["Yes, always", "Only ipconfig", "No — if asked, you opened the admin version", "Only on laptops"], 2, "Nothing in Tier 0 needs admin. Close it and open normal PowerShell."],
+    ["You type Get-Loc and press Tab. PowerShell:", ["Deletes the line", "Completes the command name for you", "Runs it as administrator", "Opens File Explorer"], 1, "Tab completion finishes names. Press Tab again to cycle matches."],
+    ["A command is stuck or printing forever. You press:", ["Ctrl + C to stop it", "Alt + F4", "The Windows key", "Enter repeatedly"], 0, "Ctrl + C stops the running command and returns the prompt."],
   ]},
   { id: "q-features", title: "Quiz: Browser features", xp: 100, questions: [
     ["A browser profile is:", ["A photo of you", "A separate identity with its own bookmarks, history and cookies", "A faster tab", "An extension"], 1, "Profiles keep accounts and cookies separate inside one browser."],
@@ -42,6 +44,8 @@ const QUIZZES = [
     ["Ctrl + L does what?", ["Closes the tab", "Finds text", "Jumps to the address bar", "Opens a private window"], 2, "Ready to type a website or search."],
     ["A stranger tells you to paste code into the DevTools Console for free items. You:", ["Paste it quickly", "Close the tab — it is a self-XSS scam", "Paste it in a private window", "Ask for more code"], 1, "Pasting unknown code can hand over your account."],
     ["Manifest V3 in Chromium browsers:", ["Removes all extensions", "Limits powerful ways extensions watch/change traffic", "Is a browser", "Blocks DNS"], 1, "Safer in some ways, but limits advert/tracker blockers vs Firefox."],
+    ["The padlock / HTTPS in the address bar means:", ["The site is honest", "The connection is encrypted — check the domain is really the right site", "No trackers", "The site is free"], 1, "HTTPS encrypts the connection. A scam site can have it too. Read the domain."],
+    ["Before typing a password, the key check is:", ["The page looks right", "The domain in the address bar is exactly the real site", "There is a padlock", "The logo matches"], 1, "Logos and padlocks are easy to copy. The domain is the identity."],
   ]},
   { id: "q-browsers", title: "Quiz: Pick a browser", xp: 100, questions: [
     ["Best privacy + powerful extensions, learn properly:", ["Edge", "Firefox, then LibreWolf later", "Vivaldi", "Any download-site browser"], 1, "Firefox is not Chromium, has containers and full uBlock Origin."],
@@ -54,6 +58,8 @@ const QUIZZES = [
     ["Extension rule for beginners:", ["Install lots, just in case", "Fewer is better, official store, check permissions", "Only from pop-ups", "Never update them"], 1, "Every extension is extra code with access to your browsing."],
     ["Brave trade-off to know:", ["No tracker blocking", "Extra wallet/rewards features you can ignore or disable", "Not on Windows", "No extensions at all"], 1, "Ignore or disable what you do not need."],
     ["Sensible setup after picking a daily browser:", ["Delete all others", "Keep a second as backup, apply the features checklist", "Share one password everywhere", "Turn updates off"], 1, "Backup for rare broken sites, unique passwords in a manager."],
+    ["Set your chosen browser as the Windows default in:", ["The browser only", "Settings, then Apps, then Default apps", "File Explorer", "PowerShell"], 1, "Windows decides which browser opens links. Change it in Default apps."],
+    ["Browser updates matter because they:", ["Add adverts", "Fix security holes attackers already know about", "Slow the PC", "Reset your settings"], 1, "Keep updates on. Check Settings, then About."],
   ]},
 ];
 
@@ -97,10 +103,20 @@ const RANKS = ["Beginner","Amateur","Novice","Apprentice","Junior","Operator","T
 
 let state = load();
 function load() {
-  try { return JSON.parse(localStorage.getItem(KEY)) || { lessons: {}, best: {} }; }
-  catch { return { lessons: {}, best: {} }; }
+  try {
+    const raw = JSON.parse(localStorage.getItem(KEY));
+    if (!raw || typeof raw !== "object") return { lessons: {}, best: {} };
+    const lessons = {}, best = {};
+    for (const l of LESSONS) if (raw.lessons && raw.lessons[l.id]) lessons[l.id] = true;
+    for (const it of [...QUIZZES, ...GAMES]) {
+      const v = raw.best && Number(raw.best[it.id]);
+      if (Number.isFinite(v) && v > 0) best[it.id] = Math.min(1, v);
+    }
+    return { lessons, best };
+  } catch { return { lessons: {}, best: {} }; }
 }
-function save() { localStorage.setItem(KEY, JSON.stringify(state)); }
+function save() { try { localStorage.setItem(KEY, JSON.stringify(state)); } catch { /* private mode: progress just will not persist */ } }
+const scrollOpts = block => ({ behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth", block });
 function best(id) { return state.best[id] || 0; } // 0..1
 function record(id, frac) { if (frac > best(id)) { state.best[id] = frac; save(); } }
 
@@ -135,6 +151,7 @@ function render() {
   $("sidePct").textContent = pctText;
   $("barFill").style.width = pct + "%";
   $("barWrap").setAttribute("aria-valuenow", String(Math.round(pct)));
+  $("barWrap").setAttribute("aria-valuetext", pctText + " of Tier 0 done");
   $("bdLessons").textContent = LESSONS.filter(l => state.lessons[l.id]).length + " of " + LESSONS.length + " read";
   $("bdQuizzes").textContent = Math.round(part.quizzes * 100) + "%";
   $("bdGames").textContent = Math.round(part.games * 100) + "%";
@@ -222,13 +239,26 @@ function render() {
 /* Lesson reader: fetch the guide Markdown and render it in the page, so
    readers never land on a raw .md file. Small safe renderer: escape first,
    then headings, lists, tables, code fences, quotes, bold, code, links. */
-function inlineMd(t) {
+function inlineMd(t, lesson) {
   return esc(t)
     .replace(/`([^`]+)`/g, "<code>$1</code>")
     .replace(/\*\*([^*]+)\*\*/g, "<strong>$1</strong>")
-    .replace(/\[([^\]]+)\]\((https?:[^)\s]+)\)/g, '<a href="$2" rel="noopener">$1</a>');
+    .replace(/\[([^\]]+)\]\(([^)\s]+)\)/g, (m, label, href) => {
+      if (/^https?:/.test(href)) return `<a href="${href}" rel="noopener">${label}</a>`;
+      if (!lesson) return label;
+      const resolved = new URL(href, "https://unlock-sec.invalid/" + lesson.href).pathname.slice(1);
+      const target = LESSONS.find(l => l.href === resolved);
+      if (target) return `<a href="#lessons" data-open-lesson="${target.id}">${label}</a>`;
+      if (resolved === "tiers/00-beginner/README.md") return `<a href="#overview">${label}</a>`;
+      return `<a href="https://github.com/Logicnd/unlock-sec/blob/main/${resolved}" rel="noopener">${label}</a>`;
+    });
 }
-function renderMd(md) {
+function taskItem(text, lesson) {
+  const m = text.match(/^\[( |x|X)\] (.*)$/);
+  if (!m) return inlineMd(text, lesson);
+  return `<input type="checkbox" disabled${m[1].toLowerCase() === "x" ? " checked" : ""} aria-label="Checklist item">${inlineMd(m[2], lesson)}`;
+}
+function renderMd(md, lesson) {
   const lines = md.replace(/\r/g, "").split("\n");
   let html = "", i = 0;
   const isTableRow = l => /^\s*\|.*\|\s*$/.test(l);
@@ -240,28 +270,28 @@ function renderMd(md) {
       i++;
       html += "<pre><code>" + esc(buf.join("\n")) + "</code></pre>";
     } else if (/^#{1,3} /.test(line)) {
-      const level = line.match(/^#+/)[0].length;
-      html += `<h${level}>${inlineMd(line.slice(level + 1))}</h${level}>`; i++;
+      const level = Math.min(4, line.match(/^#+/)[0].length + 1);
+      html += `<h${level}>${inlineMd(line.slice(line.match(/^#+/)[0].length + 1), lesson)}</h${level}>`; i++;
     } else if (isTableRow(line) && i + 1 < lines.length && /^\s*\|[\s:|-]+\|\s*$/.test(lines[i + 1])) {
       const cells = l => l.trim().replace(/^\||\|$/g, "").split("|").map(c => c.trim());
-      html += "<table><thead><tr>" + cells(line).map(c => `<th>${inlineMd(c)}</th>`).join("") + "</tr></thead><tbody>";
+      html += '<div class="table-scroll" tabindex="0" role="region" aria-label="Guide table"><table><thead><tr>' + cells(line).map(c => `<th>${inlineMd(c, lesson)}</th>`).join("") + "</tr></thead><tbody>";
       i += 2;
       while (i < lines.length && isTableRow(lines[i])) {
-        html += "<tr>" + cells(lines[i]).map(c => `<td>${inlineMd(c)}</td>`).join("") + "</tr>"; i++;
+        html += "<tr>" + cells(lines[i]).map(c => `<td>${inlineMd(c, lesson)}</td>`).join("") + "</tr>"; i++;
       }
-      html += "</tbody></table>";
+      html += "</tbody></table></div>";
     } else if (/^\s*[-*] /.test(line)) {
       html += "<ul>";
-      while (i < lines.length && /^\s*[-*] /.test(lines[i])) html += `<li>${inlineMd(lines[i++].replace(/^\s*[-*] /, ""))}</li>`;
+      while (i < lines.length && /^\s*[-*] /.test(lines[i])) { const rawItem = lines[i++].replace(/^\s*[-*] /, ""); html += `<li${/^\[( |x|X)\] /.test(rawItem) ? ' class="task"' : ""}>${taskItem(rawItem, lesson)}</li>`; }
       html += "</ul>";
     } else if (/^\s*\d+\. /.test(line)) {
       html += "<ol>";
-      while (i < lines.length && /^\s*\d+\. /.test(lines[i])) html += `<li>${inlineMd(lines[i++].replace(/^\s*\d+\. /, ""))}</li>`;
+      while (i < lines.length && /^\s*\d+\. /.test(lines[i])) html += `<li>${inlineMd(lines[i++].replace(/^\s*\d+\. /, ""), lesson)}</li>`;
       html += "</ol>";
     } else if (/^> /.test(line)) {
       const buf = [];
       while (i < lines.length && /^> ?/.test(lines[i])) buf.push(lines[i++].replace(/^> ?/, ""));
-      html += `<blockquote>${inlineMd(buf.join(" "))}</blockquote>`;
+      html += `<blockquote>${inlineMd(buf.join(" "), lesson)}</blockquote>`;
     } else if (/^---+$/.test(line.trim())) {
       html += "<hr>"; i++;
     } else if (!line.trim()) {
@@ -269,7 +299,7 @@ function renderMd(md) {
     } else {
       const buf = [line.trim()]; i++;
       while (i < lines.length && lines[i].trim() && !/^(#{1,3} |```|\s*[-*] |\s*\d+\. |> )/.test(lines[i]) && !isTableRow(lines[i])) buf.push(lines[i++].trim());
-      html += `<p>${inlineMd(buf.join(" "))}</p>`;
+      html += `<p>${inlineMd(buf.join(" "), lesson)}</p>`;
     }
   }
   return html;
@@ -281,7 +311,7 @@ async function openLesson(lesson) {
     <span class="actions"><button class="btn small" type="button" id="readerClose">Close</button></span></div>
     <p class="reader-loading">Loading guide…</p>`;
   $("readerClose").onclick = () => { reader.hidden = true; };
-  reader.scrollIntoView({ behavior: "smooth", block: "start" });
+  reader.scrollIntoView(scrollOpts("start"));
   try {
     const res = await fetch(lesson.href);
     if (!res.ok) throw new Error(res.status);
@@ -292,8 +322,10 @@ async function openLesson(lesson) {
         <button class="btn small${done ? "" : " primary"}" type="button" id="readerDone">${done ? "Mark not read" : "I read it — mark read"}</button>
         <button class="btn small" type="button" id="readerClose">Close</button>
       </span></div>
-      <div class="reader-body">${renderMd(md)}</div>`;
+      <div class="reader-body">${renderMd(md, lesson)}</div>`;
     $("readerClose").onclick = () => { reader.hidden = true; };
+    reader.querySelectorAll("[data-open-lesson]").forEach(a => a.onclick = () =>
+      openLesson(LESSONS.find(l => l.id === a.dataset.openLesson)));
     $("readerDone").onclick = () => {
       state.lessons[lesson.id] = !state.lessons[lesson.id]; save(); render(); openLesson(lesson);
     };
@@ -317,15 +349,16 @@ function runRounds(panel, title, id, rounds) {
       record(id, frac); render();
       const perfect = frac >= 1;
       panel.innerHTML = `<div role="status"><p class="result-score">${esc(title)}</p>
-        <h3>${score} of ${rounds.length} — ${Math.round(frac * 100)}%</h3>
+        <h3 tabindex="-1" id="resultTitle">${score} of ${rounds.length} — ${Math.round(frac * 100)}%</h3>
         <p class="result-note">${perfect ? "Perfect. That counts toward the 100% gate." : "Not perfect yet. The gate needs 100%, so retake when ready — your best score is kept."}</p>
         <div class="panel-actions">
           <button class="btn primary" type="button" id="againBtn">Play again</button>
           <button class="btn" type="button" id="closeBtn">Close</button>
         </div></div>`;
+      const rt = panel.querySelector("#resultTitle"); if (rt) rt.focus({ preventScroll: true });
       $("againBtn").onclick = () => runRounds(panel, title, id, shuffle(rounds));
       $("closeBtn").onclick = () => { panel.hidden = true; };
-      panel.scrollIntoView({ behavior: "smooth", block: "nearest" });
+      panel.scrollIntoView(scrollOpts("nearest"));
       return;
     }
     const r = rounds[i];
@@ -333,9 +366,11 @@ function runRounds(panel, title, id, rounds) {
         <span class="qmeta">${esc(title)} · ${i + 1} of ${rounds.length} · Score ${score}</span>
         <span class="qbar" aria-hidden="true"><span class="qbar-fill" style="display:block;width:${Math.round(i / rounds.length * 100)}%"></span></span>
       </div>
-      <h3>${esc(r.prompt)}</h3>
+      <h3 tabindex="-1" id="qPrompt">${esc(r.prompt)}</h3>
       <div class="options">${r.options.map((o, n) => `<button class="option" type="button" data-n="${n}"><span class="letter" aria-hidden="true">${"ABCD"[n]}</span><span>${esc(o)}</span></button>`).join("")}</div>
       <div id="fb" aria-live="polite"></div>`;
+    const promptEl = panel.querySelector("#qPrompt");
+    if (i > 0 && promptEl) promptEl.focus({ preventScroll: true });
     panel.querySelectorAll(".option").forEach(btn => btn.onclick = () => {
       const n = Number(btn.dataset.n), right = n === r.answer;
       if (right) score++;
@@ -351,7 +386,7 @@ function runRounds(panel, title, id, rounds) {
     });
   };
   show();
-  panel.scrollIntoView({ behavior: "smooth", block: "nearest" });
+  panel.scrollIntoView(scrollOpts("nearest"));
 }
 
 function runQuiz(quiz) {
@@ -408,7 +443,15 @@ menuBtn.onclick = () => document.body.classList.contains("nav-open") ? (closeNav
 $("closeBtn").onclick = () => { closeNav(); menuBtn.focus(); };
 scrim.onclick = () => { closeNav(); menuBtn.focus(); };
 document.addEventListener("keydown", e => {
-  if (e.key === "Escape" && document.body.classList.contains("nav-open")) { closeNav(); menuBtn.focus(); }
+  if (!document.body.classList.contains("nav-open")) return;
+  if (e.key === "Escape") { closeNav(); menuBtn.focus(); return; }
+  if (e.key !== "Tab") return;
+  const focusable = [...$("sidebar").querySelectorAll("a[href], button:not([disabled])")]
+    .filter(el => el.offsetParent !== null);
+  if (!focusable.length) return;
+  const first = focusable[0], last = focusable[focusable.length - 1];
+  if (e.shiftKey && document.activeElement === first) { e.preventDefault(); last.focus(); }
+  else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus(); }
 });
 document.querySelectorAll("[data-nav]").forEach(a => a.addEventListener("click", closeNav));
 
@@ -422,6 +465,6 @@ const spy = new IntersectionObserver(entries => {
     if (link) link.setAttribute("aria-current", "true");
   }
 }, { rootMargin: "-30% 0px -60% 0px" });
-["overview", "progress", "roadmap", "about"].forEach(id => { const el = $(id); if (el) spy.observe(el); });
+["overview", "progress", "lessons", "quizzes", "games", "roadmap", "about"].forEach(id => { const el = $(id); if (el) spy.observe(el); });
 
 render();

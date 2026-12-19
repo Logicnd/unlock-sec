@@ -3,17 +3,21 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="color-scheme" content="light">
+<meta name="color-scheme" content="light dark">
+<meta property="og:title" content="unlock-sec — Tier 0: Beginner">
+<meta property="og:description" content="Windows PowerShell and browser basics from zero. Read, quiz, play, score 100% to unlock Tier 1.">
+<meta property="og:type" content="website">
 <title>unlock-sec — Tier 0: Beginner</title>
 <meta name="description" content="Tier 0 of unlock-sec: Windows PowerShell and browser basics. Read the guides, pass the quizzes, beat the mini-games, score 100% to unlock Tier 1.">
-<meta name="theme-color" content="#f4f4f2">
+<meta name="theme-color" media="(prefers-color-scheme: light)" content="#f4f4f2">
+<meta name="theme-color" media="(prefers-color-scheme: dark)" content="#1e1f22">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%231a6b45' stroke-width='2'%3E%3Crect x='5' y='10' width='14' height='10' rx='2'/%3E%3Cpath d='M8 10V7a4 4 0 0 1 8 0v3'/%3E%3Ccircle cx='12' cy='15' r='1.6' fill='%231a6b45'/%3E%3C/svg%3E">
-<link rel="stylesheet" href="assets/style.css?v=20261219-2">
+<link rel="stylesheet" href="assets/style.css?v=20261219-3">
 <style>
 /* Critical layout, inline on purpose: if a phone has an old cached
    style.css, this still keeps the page readable and the sidebar a drawer.
    Keep these values in step with assets/style.css. */
-:root{color-scheme:light only}
+:root{color-scheme:light dark}
 html{background:#fff;-webkit-text-size-adjust:100%}
 body{margin:0;background:#fff;color:#1c1c1a;font:16px/1.65 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif}
 .skip{position:absolute;left:-9999px;top:0}
@@ -33,6 +37,11 @@ h1{font-size:27px}
 .sidebar{position:fixed;top:0;left:0;bottom:0;z-index:40;width:min(300px,86vw);height:100dvh;transform:translateX(-102%);visibility:hidden}
 body.nav-open .sidebar{transform:none;visibility:visible}
 }
+@media (prefers-color-scheme:dark){
+html,body{background:#17181a;color:#e6e6e1}
+.sidebar{background:#1e1f22;border-right-color:#33353a}
+.topbar{background:#17181a;border-bottom-color:#33353a}
+}
 </style>
 </head>
 <body>
@@ -48,7 +57,7 @@ body.nav-open .sidebar{transform:none;visibility:visible}
 </header>
 
 <div class="layout">
-  <div class="scrim" id="scrim" hidden></div>
+  <div class="scrim" id="scrim" hidden aria-hidden="true"></div>
 
   <aside class="sidebar" id="sidebar" aria-label="Site navigation">
     <div class="sidebar-head">
@@ -138,7 +147,7 @@ body.nav-open .sidebar{transform:none;visibility:visible}
 
     <section id="quizzes" aria-labelledby="quizzes-title">
       <h2 id="quizzes-title">Quizzes</h2>
-      <p>Ten questions each, one at a time, with an explanation after every answer. Each quiz is worth 100 XP, and the gate needs a perfect score.</p>
+      <p>Twelve questions each, one at a time, with an explanation after every answer. Each quiz is worth 100 XP, and the gate needs a perfect score.</p>
       <div id="quizGrid"></div>
       <div class="panel" id="quizPanel" hidden></div>
     </section>
@@ -172,6 +181,10 @@ body.nav-open .sidebar{transform:none;visibility:visible}
   </main>
 </div>
 
-<script src="assets/app.js?v=20261219-2"></script>
+<noscript><p style="padding:16px 20px">Quizzes and games need JavaScript. The guides still work:
+<a href="tiers/00-beginner/powershell/basics.md">PowerShell basics</a>,
+<a href="tiers/00-beginner/browsers/features.md">Browser features</a>,
+<a href="tiers/00-beginner/browsers/recommended.md">Recommended browsers</a>.</p></noscript>
+<script src="assets/app.js?v=20261219-3"></script>
 </body>
 </html>
