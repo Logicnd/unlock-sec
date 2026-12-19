@@ -110,6 +110,13 @@ function completion() {
   const gameFrac = GAMES.reduce((s, g) => s + best(g.id), 0) / GAMES.length;
   return Math.round((lessonFrac * 20 + quizFrac * 50 + gameFrac * 30) * 10) / 10;
 }
+function parts() {
+  return {
+    lessons: LESSONS.filter(l => state.lessons[l.id]).length / LESSONS.length,
+    quizzes: QUIZZES.reduce((s, q) => s + best(q.id), 0) / QUIZZES.length,
+    games: GAMES.reduce((s, g) => s + best(g.id), 0) / GAMES.length,
+  };
+}
 function xp() {
   let total = LESSONS.filter(l => state.lessons[l.id]).reduce((s, l) => s + l.xp, 0);
   total += QUIZZES.reduce((s, q) => s + Math.round(best(q.id) * q.xp), 0);
@@ -121,48 +128,162 @@ const esc = s => s.replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&
 
 function render() {
   const pct = completion();
-  $("pct").textContent = (Number.isInteger(pct) ? pct : pct.toFixed(1)) + "%";
+  const part = parts();
+  const pctText = (Number.isInteger(pct) ? pct : pct.toFixed(1)) + "%";
+  $("pct").textContent = pctText;
+  $("headerPct").textContent = pctText;
   $("barFill").style.width = pct + "%";
   $("barWrap").setAttribute("aria-valuenow", String(Math.round(pct)));
-  $("xp").textContent = xp();
+  $("bdLessons").textContent = LESSONS.filter(l => state.lessons[l.id]).length + " of " + LESSONS.length;
+  $("bdQuizzes").textContent = Math.round(part.quizzes * 100) + "%";
+  $("bdGames").textContent = Math.round(part.games * 100) + "%";
+  $("xp").textContent = xp() + " / 600";
   $("rank").textContent = pct >= GATE ? "Amateur (unlocked)" : "Beginner";
   $("unlockMsg").hidden = pct < GATE;
   $("gateNote").textContent = pct >= GATE
-    ? "100% reached. Tier 1 unlocked."
-    : "Unlock gate at 100% — every lesson, quiz and game perfect. Lessons 20% · Quizzes 50% · Games 30%.";
+    ? "100% reached. Tier 1 is unlocked."
+    : "The unlock gate is 100%. Nothing less opens Tier 1.";
 
-  $("lessonGrid").innerHTML = LESSONS.map(l => {
+  const next = $("nextBtn");
+  const firstLesson = LESSONS.findIndex(l => !state.lessons[l.id]);
+  const firstQuiz = QUIZZES.findIndex(q => best(q.id) < 1);
+  const firstGame = GAMES.findIndex(g => best(g.id) < 1);
+  if (pct >= GATE) { next.textContent = "Tier 1 unlocked"; next.href = "#roadmap"; }
+  else if (firstLesson >= 0) { next.textContent = "Start lesson " + (firstLesson + 1); next.href = "#lessons"; }
+  else if (firstQuiz >= 0) { next.textContent = "Take quiz " + (firstQuiz + 1); next.href = "#quizzes"; }
+  else if (firstGame >= 0) { next.textContent = "Play game " + (firstGame + 1); next.href = "#games"; }
+
+  $("lessonGrid").innerHTML = LESSONS.map((l, i) => {
     const done = !!state.lessons[l.id];
-    return `<article class="card${done ? " done" : ""}">
-      <span class="status ${done ? "ok" : "todo"}">${done ? "Done" : "Not done"} · ${l.xp} XP</span>
-      <h3>${esc(l.title)}</h3><p>${esc(l.blurb)}</p>
-      <a class="btn ghost" href="${l.href}">Read guide</a>
-      <button class="btn" type="button" data-lesson="${l.id}">${done ? "Mark not done" : "I read it — mark done"}</button>
-    </article>`;
+    return `<div class="row${done ? " done" : ""}">
+      <span class="row-num" aria-hidden="true">${done ? "&#10003;" : i + 1}</span>
+      <div class="row-main">
+        <h3>${esc(l.title)}</h3><p>${esc(l.blurb)}</p>
+        <p class="row-status ${done ? "ok" : ""}">${done ? "Read" : "Not read yet"} <span class="xp">· ${l.xp} XP</span></p>
+      </div>
+      <div class="row-actions">
+        <button class="btn small" type="button" data-read="${l.id}">Read guide</button>
+        <button class="btn small${done ? "" : " primary"}" type="button" data-lesson="${l.id}">${done ? "Mark not read" : "Mark read"}</button>
+      </div>
+    </div>`;
   }).join("");
   document.querySelectorAll("[data-lesson]").forEach(b => b.onclick = () => {
     const id = b.dataset.lesson;
     state.lessons[id] = !state.lessons[id]; save(); render();
   });
+  document.querySelectorAll("[data-read]").forEach(b => b.onclick = () =>
+    openLesson(LESSONS.find(l => l.id === b.dataset.read)));
 
-  const card = (item, label, action) => {
+  const row = (item, i, label, action, blurb) => {
     const b = best(item.id), perfect = b >= 1;
-    return `<article class="card${perfect ? " done" : ""}">
-      <span class="status ${perfect ? "ok" : "todo"}">${b ? "Best " + Math.round(b * 100) + "%" : "Not played"} · ${item.xp} XP</span>
-      <h3>${esc(item.title)}</h3><p>${esc(item.blurb || (item.questions.length + " questions. 100% needed for the gate."))}</p>
-      <button class="btn" type="button" data-${action}="${item.id}">${b ? "Retake" : label}</button>
-    </article>`;
+    return `<div class="row${perfect ? " done" : ""}">
+      <span class="row-num" aria-hidden="true">${perfect ? "&#10003;" : i + 1}</span>
+      <div class="row-main">
+        <h3>${esc(item.title.replace(/^(Quiz|Game): /, ""))}</h3><p>${esc(blurb)}</p>
+        <p class="row-status ${perfect ? "ok" : ""}">${b ? "Best score " + Math.round(b * 100) + "%" : "Not played yet"} <span class="xp">· ${item.xp} XP</span></p>
+      </div>
+      <div class="row-actions">
+        <button class="btn small${perfect ? "" : " primary"}" type="button" data-${action}="${item.id}">${b ? "Retake" : label}</button>
+      </div>
+    </div>`;
   };
-  $("quizGrid").innerHTML = QUIZZES.map(q => card(q, "Start quiz", "quiz")).join("");
-  $("gameGrid").innerHTML = GAMES.map(g => card(g, "Play", "game")).join("");
+  $("quizGrid").innerHTML = QUIZZES.map((q, i) =>
+    row(q, i, "Start quiz", "quiz", q.questions.length + " questions. You need 100% for the gate.")).join("");
+  $("gameGrid").innerHTML = GAMES.map((g, i) => row(g, i, "Play", "game", g.blurb)).join("");
   document.querySelectorAll("[data-quiz]").forEach(b => b.onclick = () => runQuiz(QUIZZES.find(q => q.id === b.dataset.quiz)));
   document.querySelectorAll("[data-game]").forEach(b => b.onclick = () => runGame(GAMES.find(g => g.id === b.dataset.game)));
 
   $("tierList").innerHTML = RANKS.map((r, i) => {
     const open = i === 0 || (i === 1 && pct >= GATE);
-    const label = i === 0 ? "Playable now" : i === 1 ? (pct >= GATE ? "Unlocked — building" : "Locked — needs 100%") : "Planned";
-    return `<div class="tier ${open ? "open" : "locked"}"><strong>Tier ${i}: ${r}</strong>${label}</div>`;
+    const label = i === 0 ? "Playable now" : i === 1 ? (pct >= GATE ? "Unlocked — building" : "Locked · needs 100%") : "Planned";
+    return `<div class="tier ${open ? "open" : "locked"}"><strong>Tier ${i} · ${r}</strong><span class="tier-state">${label}</span></div>`;
   }).join("");
+}
+
+/* Lesson reader: fetch the guide Markdown and render it in the page, so
+   readers never land on a raw .md file. Small safe renderer: escape first,
+   then headings, lists, tables, code fences, quotes, bold, code, links. */
+function inlineMd(t) {
+  return esc(t)
+    .replace(/`([^`]+)`/g, "<code>$1</code>")
+    .replace(/\*\*([^*]+)\*\*/g, "<strong>$1</strong>")
+    .replace(/\[([^\]]+)\]\((https?:[^)\s]+)\)/g, '<a href="$2" rel="noopener">$1</a>');
+}
+function renderMd(md) {
+  const lines = md.replace(/\r/g, "").split("\n");
+  let html = "", i = 0;
+  const isTableRow = l => /^\s*\|.*\|\s*$/.test(l);
+  while (i < lines.length) {
+    const line = lines[i];
+    if (/^```/.test(line)) {
+      const buf = []; i++;
+      while (i < lines.length && !/^```/.test(lines[i])) buf.push(lines[i++]);
+      i++;
+      html += "<pre><code>" + esc(buf.join("\n")) + "</code></pre>";
+    } else if (/^#{1,3} /.test(line)) {
+      const level = line.match(/^#+/)[0].length;
+      html += `<h${level}>${inlineMd(line.slice(level + 1))}</h${level}>`; i++;
+    } else if (isTableRow(line) && i + 1 < lines.length && /^\s*\|[\s:|-]+\|\s*$/.test(lines[i + 1])) {
+      const cells = l => l.trim().replace(/^\||\|$/g, "").split("|").map(c => c.trim());
+      html += "<table><thead><tr>" + cells(line).map(c => `<th>${inlineMd(c)}</th>`).join("") + "</tr></thead><tbody>";
+      i += 2;
+      while (i < lines.length && isTableRow(lines[i])) {
+        html += "<tr>" + cells(lines[i]).map(c => `<td>${inlineMd(c)}</td>`).join("") + "</tr>"; i++;
+      }
+      html += "</tbody></table>";
+    } else if (/^\s*[-*] /.test(line)) {
+      html += "<ul>";
+      while (i < lines.length && /^\s*[-*] /.test(lines[i])) html += `<li>${inlineMd(lines[i++].replace(/^\s*[-*] /, ""))}</li>`;
+      html += "</ul>";
+    } else if (/^\s*\d+\. /.test(line)) {
+      html += "<ol>";
+      while (i < lines.length && /^\s*\d+\. /.test(lines[i])) html += `<li>${inlineMd(lines[i++].replace(/^\s*\d+\. /, ""))}</li>`;
+      html += "</ol>";
+    } else if (/^> /.test(line)) {
+      const buf = [];
+      while (i < lines.length && /^> ?/.test(lines[i])) buf.push(lines[i++].replace(/^> ?/, ""));
+      html += `<blockquote>${inlineMd(buf.join(" "))}</blockquote>`;
+    } else if (/^---+$/.test(line.trim())) {
+      html += "<hr>"; i++;
+    } else if (!line.trim()) {
+      i++;
+    } else {
+      const buf = [line.trim()]; i++;
+      while (i < lines.length && lines[i].trim() && !/^(#{1,3} |```|\s*[-*] |\s*\d+\. |> )/.test(lines[i]) && !isTableRow(lines[i])) buf.push(lines[i++].trim());
+      html += `<p>${inlineMd(buf.join(" "))}</p>`;
+    }
+  }
+  return html;
+}
+async function openLesson(lesson) {
+  const reader = $("reader");
+  reader.hidden = false;
+  reader.innerHTML = `<div class="reader-bar"><strong>${esc(lesson.title)}</strong>
+    <span class="actions"><button class="btn small" type="button" id="readerClose">Close</button></span></div>
+    <p class="reader-loading">Loading guide…</p>`;
+  $("readerClose").onclick = () => { reader.hidden = true; };
+  reader.scrollIntoView({ behavior: "smooth", block: "start" });
+  try {
+    const res = await fetch(lesson.href);
+    if (!res.ok) throw new Error(res.status);
+    const md = await res.text();
+    const done = !!state.lessons[lesson.id];
+    reader.innerHTML = `<div class="reader-bar"><strong>${esc(lesson.title)}</strong>
+      <span class="actions">
+        <button class="btn small${done ? "" : " primary"}" type="button" id="readerDone">${done ? "Mark not read" : "I read it — mark read"}</button>
+        <button class="btn small" type="button" id="readerClose">Close</button>
+      </span></div>
+      <div class="reader-body">${renderMd(md)}</div>`;
+    $("readerClose").onclick = () => { reader.hidden = true; };
+    $("readerDone").onclick = () => {
+      state.lessons[lesson.id] = !state.lessons[lesson.id]; save(); render(); openLesson(lesson);
+    };
+  } catch {
+    reader.innerHTML = `<div class="reader-bar"><strong>${esc(lesson.title)}</strong>
+      <span class="actions"><button class="btn small" type="button" id="readerClose">Close</button></span></div>
+      <p class="reader-loading">The guide could not load here. <a href="https://github.com/Logicnd/unlock-sec/blob/main/${lesson.href}">Read it on GitHub instead</a>.</p>`;
+    $("readerClose").onclick = () => { reader.hidden = true; };
+  }
 }
 
 function shuffle(a) { a = [...a]; for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; }
@@ -176,19 +297,25 @@ function runRounds(panel, title, id, rounds) {
       const frac = score / rounds.length;
       record(id, frac); render();
       const perfect = frac >= 1;
-      panel.innerHTML = `<h3>${esc(title)} — ${score}/${rounds.length} (${Math.round(frac * 100)}%)</h3>
-        <p>${perfect ? "Perfect. That counts toward the 100% gate." : "Not perfect yet. The gate needs 100%, so retake when ready — best score is kept."}</p>
-        <button class="btn" type="button" id="againBtn">Play again</button>
-        <button class="btn ghost" type="button" id="closeBtn">Close</button>`;
+      panel.innerHTML = `<p class="result-score">${esc(title)}</p>
+        <h3>${score} of ${rounds.length} — ${Math.round(frac * 100)}%</h3>
+        <p class="result-note">${perfect ? "Perfect. That counts toward the 100% gate." : "Not perfect yet. The gate needs 100%, so retake when ready — your best score is kept."}</p>
+        <div class="panel-actions">
+          <button class="btn primary" type="button" id="againBtn">Play again</button>
+          <button class="btn" type="button" id="closeBtn">Close</button>
+        </div>`;
       $("againBtn").onclick = () => runRounds(panel, title, id, shuffle(rounds));
       $("closeBtn").onclick = () => { panel.hidden = true; };
       panel.scrollIntoView({ behavior: "smooth", block: "nearest" });
       return;
     }
     const r = rounds[i];
-    panel.innerHTML = `<p class="qmeta">${esc(title)} · Question ${i + 1} of ${rounds.length} · Score ${score}</p>
+    panel.innerHTML = `<div class="panel-top">
+        <span class="qmeta">${esc(title)} · ${i + 1} of ${rounds.length} · Score ${score}</span>
+        <span class="qbar" aria-hidden="true"><span class="qbar-fill" style="display:block;width:${Math.round(i / rounds.length * 100)}%"></span></span>
+      </div>
       <h3>${esc(r.prompt)}</h3>
-      <div class="options">${r.options.map((o, n) => `<button class="option" type="button" data-n="${n}">${esc(o)}</button>`).join("")}</div>
+      <div class="options">${r.options.map((o, n) => `<button class="option" type="button" data-n="${n}"><span class="letter" aria-hidden="true">${"ABCD"[n]}</span><span>${esc(o)}</span></button>`).join("")}</div>
       <div id="fb"></div>`;
     panel.querySelectorAll(".option").forEach(btn => btn.onclick = () => {
       const n = Number(btn.dataset.n), right = n === r.answer;
@@ -199,7 +326,7 @@ function runRounds(panel, title, id, rounds) {
         else if (m === n) b.classList.add("wrong");
       });
       $("fb").innerHTML = `<div class="feedback${right ? "" : " bad"}"><strong>${right ? "Correct." : "Not quite."}</strong> ${esc(r.why || "")}</div>
-        <button class="btn" type="button" id="nextBtn">${i + 1 === rounds.length ? "See result" : "Next"}</button>`;
+        <div class="panel-actions"><button class="btn primary" type="button" id="nextBtn">${i + 1 === rounds.length ? "See result" : "Next question"}</button></div>`;
       $("nextBtn").onclick = () => { i++; show(); };
       $("nextBtn").focus();
     });
@@ -237,7 +364,7 @@ function runGame(game) {
 $("resetBtn").onclick = () => {
   if (confirm("Reset all unlock-sec progress on this device?")) {
     state = { lessons: {}, best: {} }; save(); render();
-    $("quizPanel").hidden = true; $("gamePanel").hidden = true;
+    $("quizPanel").hidden = true; $("gamePanel").hidden = true; $("reader").hidden = true;
   }
 };
 render();
