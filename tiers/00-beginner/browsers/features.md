@@ -128,6 +128,27 @@ Beginner extension rules:
 3. Remove extensions you no longer use.
 4. Never install an extension from a random download site or a pop-up telling you to.
 
+## The address bar: check the domain before you type a password
+
+The domain is the website's real name in the address bar, such as `example.com` in `https://example.com/login`. It is the identity of the site. Logos, colours, and page layout can be copied in minutes. The domain cannot be faked in the same way.
+
+HTTPS, shown by a padlock or the word Secure, means the connection between you and that domain is encrypted, so others on the network cannot read it. It does not mean the site is honest. A scam site can have HTTPS and a padlock too.
+
+Beginner rules:
+
+- Before typing a password or card number, read the domain letter by letter. Watch for lookalikes, such as `paypa1.com` with a number 1 instead of the letter l.
+- Go to banking and email by typing the address yourself or using your own bookmark, not a link in a message.
+- If the browser warns that a connection is not private, stop. Do not click through the warning to reach a sign-in page.
+
+## Downloads: files from the internet
+
+Anything you download can run code on your PC. Treat downloads like this:
+
+- Only download programs from the maker's official website.
+- Be suspicious of files ending in `.exe`, `.msi`, `.bat`, or `.scr` that you were not expecting. These are programs, whatever the message calling them documents claims.
+- A document that asks you to enable macros, or to paste code somewhere, is a scam pattern. Close it.
+- Keep Windows Security on. It scans downloads automatically. Do not turn it off because a website told you to.
+
 ## Beginner checklist
 
 - [ ] Two profiles created: Personal and Everything Else
@@ -137,6 +158,7 @@ Beginner extension rules:
 - [ ] Notification and location permissions reviewed
 - [ ] `Ctrl + T`, `Ctrl + Shift + T`, `Ctrl + L`, and `Ctrl + Shift + I` practised
 - [ ] Extensions reviewed, unused ones removed
+- [ ] Domain checked letter by letter before typing any password
 
 ## Next
 

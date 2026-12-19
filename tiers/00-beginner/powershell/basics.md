@@ -249,6 +249,28 @@ The lines that matter most for a beginner:
 
 Your local IPv4 address, gateway, and DNS servers are normal to see and useful for troubleshooting. Do not post your full `ipconfig /all` output publicly without checking it first, because it identifies your setup.
 
+## Typing faster: Tab, Up arrow, Ctrl + C
+
+Three keys save beginners a lot of pain:
+
+- **Tab** completes names. Type `Get-Loc` then press Tab and PowerShell fills in `Get-Location`. Press Tab again to cycle through other matches. It also completes folder and file names after `cd` and `Get-Content`.
+- **Up arrow** brings back commands you already ran, newest first. Down arrow goes forward again. Use this instead of retyping.
+- **Ctrl + C** stops a command that is stuck or printing forever. It returns you to the prompt. Nothing is damaged by stopping a Tier 0 command this way.
+
+## When you see red error text
+
+Errors print in red and look alarming. They are usually harmless. Read the first line only: it names the problem in plain words, such as a file that does not exist or a name spelled wrong. The lines after it are detail for experts. Fix the spelling or the path, then run the command again. A failed Tier 0 command changes nothing.
+
+## Paths with spaces need quotes
+
+If a folder name contains a space, wrap the whole path in quotes so PowerShell treats it as one address:
+
+```powershell
+cd "C:\Users\YourName\My Documents"
+```
+
+Without quotes, PowerShell sees two separate words and gets confused.
+
 ## Practice run
 
 Do these in order, typing each command yourself:

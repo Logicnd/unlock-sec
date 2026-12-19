@@ -114,6 +114,20 @@ Whichever you choose:
 3. Install as few extensions as possible, only from the official store.
 4. Use a unique password for every account, stored in a password manager.
 
+## Make it your default browser
+
+Windows decides which browser opens links from other programs. To set yours:
+
+1. Open Settings.
+2. Go to Apps, then Default apps.
+3. Find your browser in the list, click it, then click Set default.
+
+If links still open in Edge afterwards, repeat the steps. Windows sometimes needs telling twice after an update.
+
+## Keep it updated
+
+Browser updates fix security holes that attackers already know about. Most browsers update themselves, but check once in a while: Settings, then About. If it says an update is ready, restart the browser to apply it. Never turn updates off.
+
 ## Next
 
 - [Browser features](features.md)
